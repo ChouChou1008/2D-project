@@ -25,7 +25,7 @@ public class PlayerController : MonoBehaviour
     
     //땅을 떨어진 뒤에도 유예 시간
     // 점프를 누른 뒤 남은 유효 시간
-    private float _jumpTimer = 0.1f;
+    private float _jumpTimer = 0.3f;
     private float _jumpBuffer = 0.1f;
     
     private float _jumpTimerCounter,_bufferCounter;
