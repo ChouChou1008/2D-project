@@ -9,6 +9,7 @@ public class PlayerController : MonoBehaviour
     
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private LayerMask _groundLayer;
+    [SerializeField] private LayerMask _wallLayer;
     
     [SerializeField, Range(0f, 1f)] private float _jumpCut = 0.5f; 
     [SerializeField] private float _moveSpeed;
@@ -136,6 +137,21 @@ public class PlayerController : MonoBehaviour
         {
             _jumpCutRequest = true;
         }
+
+        if (!CanWallJump()) return;
+
+    }
+
+    private bool CanWallJump()
+    {
+        if (_rigidbody.linearVelocity.y < 0.01f) return false;
+        RaycastHit2D hit = Physics2D.Raycast(_rigidbody.position, Vector3.forward, 1f, _wallLayer);
+        return (hit.collider != null) ;
+    }
+
+    private void WallJump()
+    {
+        
     }
 
     private bool CheckGround()
@@ -152,6 +168,7 @@ public class PlayerController : MonoBehaviour
         _animator.SetBool("IsRun",  _isGrounded && Mathf.Abs(_move.x) > 0.01f);
         _animator.SetBool("IsJump", !_isGrounded && vy > 0.01f);
         _animator.SetBool("IsFall", !_isGrounded && vy < -0.01f);
+        _animator.SetBool("IsWallJump", !_isGrounded && vy > 0.01f);
     }
     
     private void CacheComponents()
