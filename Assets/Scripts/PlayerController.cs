@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -16,6 +18,9 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float _moveSpeed;
     [SerializeField] private float _jumpHigh;
     [SerializeField] private float _jumpLow;
+    
+    [SerializeField] private float _wallJumpX = 8f;   // 벽에서 밀려나는 힘
+    [SerializeField] private float _wallJumpY = 12f;  // 위로 뜨는 힘
     
     
     private Vector2 _move;
@@ -37,6 +42,9 @@ public class PlayerController : MonoBehaviour
     
     
     private bool _canJump;
+    
+    private HashSet<string> jumpCheck = new HashSet<string>();
+    
     private void Awake()
     {
         CacheComponents();
@@ -54,9 +62,15 @@ public class PlayerController : MonoBehaviour
         _jumpTimerCounter = _isGrounded ? _jumpTimer : _jumpTimerCounter - Time.fixedDeltaTime;  
         _bufferCounter -= Time.fixedDeltaTime;
         
-        if (_bufferCounter > 0f & _jumpTimerCounter > 0f )
+        if (_bufferCounter > 0f)
         {
-            Jump();
+            if (_jumpTimerCounter > 0f)                       // 땅(코요테 타임 포함) → 일반 점프
+                Jump();
+            
+            else if (_leftJumpRequest || _rightJumpRequest)
+            {
+                WallJump();
+            }
         }
 
         if (_jumpCutRequest)
@@ -67,10 +81,7 @@ public class PlayerController : MonoBehaviour
                     _rigidbody.linearVelocity.x, _rigidbody.linearVelocity.y * _jumpCut);
         }
 
-        if (_leftJumpRequest || _rightJumpRequest)
-        {
-            Jump();
-        }
+        
         
         Animation();
     }
@@ -142,6 +153,7 @@ public class PlayerController : MonoBehaviour
         _jumpCutRequest = true; // 뗀 순간 상승 속도 감소
         _rightJumpRequest = false;
         _leftJumpRequest = false;
+        jumpCheck.Clear();
     }
 
     private void Jump()
@@ -157,12 +169,18 @@ public class PlayerController : MonoBehaviour
         _isJumping =  true;
     }
 
+    private void WallJump()
+    {
+        float dir = _rightJumpRequest ? -1f : 1f;
+        
+        _rigidbody.linearVelocity = new Vector2(dir * _wallJumpX, _wallJumpY);
+        _bufferCounter = 0f;   // 입력 소비 (안 하면 다음 프레임에 또 발동)
+        
+    }
+
     private bool RightWallJump()
     {
-        if (_rigidbody.linearVelocity.y < 2f) return false;
-        //RaycastHit2D hit = Physics2D.Raycast(_rigidbody.position, Vector3.forward, 1f, _wallLayer);
-        //return (hit.collider != null) ;
-
+        if (_isGrounded) return false;
  
         RaycastHit2D hit = Physics2D.CapsuleCast(
             transform.position,
@@ -170,19 +188,22 @@ public class PlayerController : MonoBehaviour
             CapsuleDirection2D.Vertical,  //방향
             0f,   //회전 각도
              transform.right, //검사 방향
-            1f,  //검사 거리
+            0.5f,  //검사 거리
             _wallLayer
         );
         
-        _rightJumpRequest =  true;
-        return hit.collider != null;
+        if (hit.collider != null)
+        {
+            jumpCheck.Add("rightJump");
+            Debug.Log("CanRightJump");
+            return true;
+        }
+
+        return false;
     }
     private bool LeftWallJump()
     {
-        if (_rigidbody.linearVelocity.y < 2f) return false;
-        //RaycastHit2D hit = Physics2D.Raycast(_rigidbody.position, Vector3.forward, 1f, _wallLayer);
-        //return (hit.collider != null) ;
-
+        if (_isGrounded) return false;
  
         RaycastHit2D hit = Physics2D.CapsuleCast(
             transform.position,
@@ -190,12 +211,18 @@ public class PlayerController : MonoBehaviour
             CapsuleDirection2D.Vertical,  //방향
             0f,   //회전 각도
             - transform.right, //검사 방향
-            1f,  //검사 거리
+            0.5f,  //검사 거리
             _wallLayer
             
         );
-        _leftJumpRequest = true;
-        return hit.collider != null;
+        if (hit.collider != null)
+        {
+            jumpCheck.Add("leftJump");
+            Debug.Log("CanLeftJump");
+            return true;
+        }
+        
+        return false;
     }
 
     private bool CheckGround()
