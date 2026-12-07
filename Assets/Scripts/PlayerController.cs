@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -23,10 +24,13 @@ public class PlayerController : MonoBehaviour
     
     private bool _isGrounded;
     private bool _jumpCutRequest;
+    private bool _isJumping;
+    private bool _rightJumpRequest;
+    private bool _leftJumpRequest;
     
     //땅을 떨어진 뒤에도 유예 시간
-    // 점프를 누른 뒤 남은 유효 시간
-    private float _jumpTimer = 0.3f;
+    // 점프를 누른 뒤 남은 유효 시간    
+        private float _jumpTimer = 0.3f;
     private float _jumpBuffer = 0.1f;
     
     private float _jumpTimerCounter,_bufferCounter;
@@ -37,17 +41,20 @@ public class PlayerController : MonoBehaviour
     {
         CacheComponents();
     }
+    
 
     private void FixedUpdate()
     {
         _isGrounded = CheckGround();
+        _rightJumpRequest = RightWallJump();
+        _leftJumpRequest = LeftWallJump();
         
         Move();
         
-        _jumpTimerCounter = _isGrounded ? _jumpTimer : _jumpTimerCounter - Time.fixedDeltaTime;
+        _jumpTimerCounter = _isGrounded ? _jumpTimer : _jumpTimerCounter - Time.fixedDeltaTime;  
         _bufferCounter -= Time.fixedDeltaTime;
         
-        if (_bufferCounter > 0f & _jumpTimerCounter > 0f)
+        if (_bufferCounter > 0f & _jumpTimerCounter > 0f )
         {
             Jump();
         }
@@ -59,8 +66,15 @@ public class PlayerController : MonoBehaviour
                 _rigidbody.linearVelocity = new Vector2(
                     _rigidbody.linearVelocity.x, _rigidbody.linearVelocity.y * _jumpCut);
         }
+
+        if (_leftJumpRequest || _rightJumpRequest)
+        {
+            Jump();
+        }
+        
         Animation();
     }
+    
     
     private void OnEnable()
     {
@@ -120,11 +134,14 @@ public class PlayerController : MonoBehaviour
     private void OnJump(InputAction.CallbackContext context)
     {
         _bufferCounter = _jumpBuffer;
+        _isJumping = false;
     }
 
     private void Fall(InputAction.CallbackContext context)
     {
         _jumpCutRequest = true; // 뗀 순간 상승 속도 감소
+        _rightJumpRequest = false;
+        _leftJumpRequest = false;
     }
 
     private void Jump()
@@ -137,21 +154,48 @@ public class PlayerController : MonoBehaviour
         {
             _jumpCutRequest = true;
         }
-
-        if (!CanWallJump()) return;
-
+        _isJumping =  true;
     }
 
-    private bool CanWallJump()
+    private bool RightWallJump()
     {
-        if (_rigidbody.linearVelocity.y < 0.01f) return false;
-        RaycastHit2D hit = Physics2D.Raycast(_rigidbody.position, Vector3.forward, 1f, _wallLayer);
-        return (hit.collider != null) ;
-    }
+        if (_rigidbody.linearVelocity.y < 2f) return false;
+        //RaycastHit2D hit = Physics2D.Raycast(_rigidbody.position, Vector3.forward, 1f, _wallLayer);
+        //return (hit.collider != null) ;
 
-    private void WallJump()
-    {
+ 
+        RaycastHit2D hit = Physics2D.CapsuleCast(
+            transform.position,
+            new Vector2(0.8f, 1.5f), //크기 설정
+            CapsuleDirection2D.Vertical,  //방향
+            0f,   //회전 각도
+             transform.right, //검사 방향
+            1f,  //검사 거리
+            _wallLayer
+        );
         
+        _rightJumpRequest =  true;
+        return hit.collider != null;
+    }
+    private bool LeftWallJump()
+    {
+        if (_rigidbody.linearVelocity.y < 2f) return false;
+        //RaycastHit2D hit = Physics2D.Raycast(_rigidbody.position, Vector3.forward, 1f, _wallLayer);
+        //return (hit.collider != null) ;
+
+ 
+        RaycastHit2D hit = Physics2D.CapsuleCast(
+            transform.position,
+            new Vector2(0.8f, 1.5f), //크기 설정
+            CapsuleDirection2D.Vertical,  //방향
+            0f,   //회전 각도
+            - transform.right, //검사 방향
+            1f,  //검사 거리
+            _wallLayer
+            
+        );
+        _leftJumpRequest = true;
+        return hit.collider != null;
     }
 
     private bool CheckGround()
@@ -168,7 +212,7 @@ public class PlayerController : MonoBehaviour
         _animator.SetBool("IsRun",  _isGrounded && Mathf.Abs(_move.x) > 0.01f);
         _animator.SetBool("IsJump", !_isGrounded && vy > 0.01f);
         _animator.SetBool("IsFall", !_isGrounded && vy < -0.01f);
-        _animator.SetBool("IsWallJump", !_isGrounded && vy > 0.01f);
+        //_animator.SetBool("IsWallJump", !_isGrounded && vy < 0.1f);
     }
     
     private void CacheComponents()
